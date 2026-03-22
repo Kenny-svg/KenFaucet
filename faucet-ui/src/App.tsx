@@ -196,7 +196,7 @@ export default function App() {
           )}
 
           {effectiveUser && isLikelyAddress(effectiveUser) && countdownSeconds === 0 && (
-            <p className="ok">Eligible now for requestTokens.</p>
+            <p className="ok">Eligible now to claim faucet tokens.</p>
           )}
 
           {!effectiveUser && <p className="meta">Connect a wallet or enter an address to view user cooldown.</p>}
@@ -213,19 +213,19 @@ export default function App() {
       <section className="panel actions-grid">
         <article className="action-card">
           <h2>Request Tokens</h2>
-          <p className="meta">Calls `requestTokens()` for connected wallet.</p>
+          <p className="meta">Claim faucet tokens to your connected wallet.</p>
           <button
             type="button"
             onClick={handleRequestTokens}
             disabled={!address || currentUserCountdownSeconds > 0 || isWriting}
           >
-            requestTokens()
+            Claim Faucet Tokens
           </button>
         </article>
 
         <article className="action-card">
           <h2>Mint Tokens</h2>
-          <p className="meta">Owner-only `mint(address,uint256)`</p>
+          <p className="meta">Owner-only: mint tokens to a recipient wallet.</p>
           <form onSubmit={handleMint} className="stack">
             <input
               value={mintTo}
@@ -238,14 +238,14 @@ export default function App() {
               placeholder="Amount"
             />
             <button type="submit" disabled={!address || isWriting}>
-              mint()
+              Mint Tokens
             </button>
           </form>
         </article>
 
         <article className="action-card">
           <h2>Transfer Tokens</h2>
-          <p className="meta">Calls `transfer(address,uint256)`</p>
+          <p className="meta">Send tokens from your connected wallet to another wallet.</p>
           <form onSubmit={handleTransfer} className="stack">
             <input
               value={transferTo}
@@ -258,7 +258,7 @@ export default function App() {
               placeholder="Amount"
             />
             <button type="submit" disabled={!address || isWriting}>
-              transfer()
+              Send Tokens
             </button>
           </form>
         </article>
