@@ -7,6 +7,12 @@ import { useNow } from './hooks/useNow';
 import { formatDateTime, formatDuration } from './lib/time';
 import { useKenFaucetContract } from './hooks/useContract';
 
+function formatNumber(value: string): string {
+  const parsed = Number(value);
+  if (Number.isNaN(parsed)) return value;
+  return parsed.toLocaleString(undefined, { maximumFractionDigits: 4 });
+}
+
 export default function App() {
   const { open } = useAppKit();
   const { address } = useAppKitAccount();
@@ -69,6 +75,13 @@ export default function App() {
     open();
   };
 
+  const handleRefresh = () => {
+    void refreshGlobalReads();
+    if (effectiveUser && isLikelyAddress(effectiveUser)) {
+      void refreshUserReads(effectiveUser);
+    }
+  };
+
   const handleRequestTokens = async () => {
     setTxMessage('');
     try {
@@ -122,52 +135,63 @@ export default function App() {
   };
 
   return (
-    <main>
-      <button onClick={handleConnectWallet} style={{ width: '25%' }}>
-        {address ? formatAddress(address) : 'Connect Wallet'}
-      </button>
-
-      <div className="card">
-        <h1>Ken Faucet Integrated UI</h1>
-        <p className="subtitle">Contract: {contractAddress}</p>
-
-        <div className="stack">
-          <label htmlFor="targetUser">Lookup user address (optional)</label>
-          <input
-            id="targetUser"
-            value={targetUser}
-            onChange={(e) => setTargetUser(e.target.value)}
-            placeholder={address ?? '0x...'}
-          />
+    <main className="app-shell">
+      <header className="app-header">
+        <div>
+          <p className="eyebrow">Ken Ecosystem</p>
+          <h1>Ken Faucet</h1>
+          <p className="subtitle">Secure token faucet with per-user on-chain cooldown tracking.</p>
         </div>
 
-        <div className="status">
-          <p>
-            Read 1 `name`: <strong>{globalReads.name}</strong>
-          </p>
-          <p>
-            Read 2 `symbol`: <strong>{globalReads.symbol}</strong>
-          </p>
-          <p>
-            Read 3 `REQUEST_AMOUNT`: <strong>{globalReads.requestAmount}</strong>
-          </p>
-          <p>
-            Read 4 `REQUEST_COOLDOWN`: <strong>{globalReads.requestCooldown} sec</strong>
-          </p>
-          <p>
-            Read 5 `owner`: <strong>{globalReads.owner}</strong>
-          </p>
-          <p>
-            Extra reads `cap/totalSupply`: <strong>{globalReads.cap}</strong> / <strong>{globalReads.totalSupply}</strong>
-          </p>
-          <p>
-            User reads `balance/lastRequestTime`: <strong>{effectiveReads.balance}</strong> / <strong>{effectiveReads.lastRequestTime}</strong>
-          </p>
+        <button className="connect-btn" onClick={handleConnectWallet}>
+          {address ? formatAddress(address) : 'Connect Wallet'}
+        </button>
+      </header>
 
+      <section className="panel">
+        <div className="stats-grid">
+          <article className="stat-card">
+            <p>Token</p>
+            <strong>
+              {globalReads.name} ({globalReads.symbol})
+            </strong>
+          </article>
+          <article className="stat-card">
+            <p>Request Amount</p>
+            <strong>{formatNumber(globalReads.requestAmount)}</strong>
+          </article>
+          <article className="stat-card">
+            <p>Cooldown</p>
+            <strong>{Math.floor(globalReads.requestCooldown / 3600)} hours</strong>
+          </article>
+          <article className="stat-card">
+            <p>Total Supply / Cap</p>
+            <strong>
+              {formatNumber(globalReads.totalSupply)} / {formatNumber(globalReads.cap)}
+            </strong>
+          </article>
+        </div>
+
+        <div className="lookup-row">
+          <label htmlFor="targetUser">Lookup User</label>
+          <div className="row-inline">
+            <input
+              id="targetUser"
+              value={targetUser}
+              onChange={(e) => setTargetUser(e.target.value)}
+              placeholder={address ?? '0x...'}
+            />
+            <button type="button" onClick={handleRefresh} className="secondary-btn">
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        <div className="cooldown-box">
           {effectiveUser && isLikelyAddress(effectiveUser) && countdownSeconds > 0 && (
             <>
               <p className="warn">Retry in {formatDuration(countdownSeconds)}</p>
-              <p className="meta">Next request time: {formatDateTime(effectiveReads.nextRequestTime)}</p>
+              <p className="meta">Next request: {formatDateTime(effectiveReads.nextRequestTime)}</p>
             </>
           )}
 
@@ -175,56 +199,77 @@ export default function App() {
             <p className="ok">Eligible now for requestTokens.</p>
           )}
 
-          {isReading && <p>Reading contract...</p>}
-          {isWriting && <p>Waiting for transaction confirmation...</p>}
-          {txMessage && <p>{txMessage}</p>}
-          {error && <p className="warn">{error}</p>}
+          {!effectiveUser && <p className="meta">Connect a wallet or enter an address to view user cooldown.</p>}
         </div>
 
-        <div className="stack" style={{ marginTop: 18 }}>
-          <button type="button" onClick={handleRequestTokens} disabled={!address || currentUserCountdownSeconds > 0 || isWriting}>
+        <div className="read-row">
+          <span>Owner: {globalReads.owner !== '-' ? formatAddress(globalReads.owner) : '-'}</span>
+          <span>User Balance: {formatNumber(effectiveReads.balance)}</span>
+          <span>Last Request: {effectiveReads.lastRequestTime || 0}</span>
+          <span>Contract: {formatAddress(contractAddress)}</span>
+        </div>
+      </section>
+
+      <section className="panel actions-grid">
+        <article className="action-card">
+          <h2>Request Tokens</h2>
+          <p className="meta">Calls `requestTokens()` for connected wallet.</p>
+          <button
+            type="button"
+            onClick={handleRequestTokens}
+            disabled={!address || currentUserCountdownSeconds > 0 || isWriting}
+          >
             requestTokens()
           </button>
-        </div>
-      </div>
+        </article>
 
-      <div className="card">
-        <h2>mint(address to, uint256 amount)</h2>
-        <form onSubmit={handleMint} className="stack">
-          <input
-            value={mintTo}
-            onChange={(e) => setMintTo(e.target.value)}
-            placeholder="Recipient address"
-          />
-          <input
-            value={mintAmount}
-            onChange={(e) => setMintAmount(e.target.value)}
-            placeholder="Amount in token units"
-          />
-          <button type="submit" disabled={!address || isWriting}>
-            mint()
-          </button>
-        </form>
-      </div>
+        <article className="action-card">
+          <h2>Mint Tokens</h2>
+          <p className="meta">Owner-only `mint(address,uint256)`</p>
+          <form onSubmit={handleMint} className="stack">
+            <input
+              value={mintTo}
+              onChange={(e) => setMintTo(e.target.value)}
+              placeholder="Recipient address"
+            />
+            <input
+              value={mintAmount}
+              onChange={(e) => setMintAmount(e.target.value)}
+              placeholder="Amount"
+            />
+            <button type="submit" disabled={!address || isWriting}>
+              mint()
+            </button>
+          </form>
+        </article>
 
-      <div className="card">
-        <h2>transfer(address to, uint256 amount)</h2>
-        <form onSubmit={handleTransfer} className="stack">
-          <input
-            value={transferTo}
-            onChange={(e) => setTransferTo(e.target.value)}
-            placeholder="Recipient address"
-          />
-          <input
-            value={transferAmount}
-            onChange={(e) => setTransferAmount(e.target.value)}
-            placeholder="Amount in token units"
-          />
-          <button type="submit" disabled={!address || isWriting}>
-            transfer()
-          </button>
-        </form>
-      </div>
+        <article className="action-card">
+          <h2>Transfer Tokens</h2>
+          <p className="meta">Calls `transfer(address,uint256)`</p>
+          <form onSubmit={handleTransfer} className="stack">
+            <input
+              value={transferTo}
+              onChange={(e) => setTransferTo(e.target.value)}
+              placeholder="Recipient address"
+            />
+            <input
+              value={transferAmount}
+              onChange={(e) => setTransferAmount(e.target.value)}
+              placeholder="Amount"
+            />
+            <button type="submit" disabled={!address || isWriting}>
+              transfer()
+            </button>
+          </form>
+        </article>
+      </section>
+
+      <section className="panel feedback-panel">
+        {isReading && <p>Reading contract data...</p>}
+        {isWriting && <p>Waiting for transaction confirmation...</p>}
+        {txMessage && <p>{txMessage}</p>}
+        {error && <p className="warn">{error}</p>}
+      </section>
     </main>
   );
 }
