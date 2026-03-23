@@ -1,21 +1,21 @@
 import { createAppKit } from "@reown/appkit/react";
 import { EthersAdapter } from "@reown/appkit-adapter-ethers";
-import { celoSepolia as rawLisk, type AppKitNetwork } from "@reown/appkit/networks";
+import { liskSepolia as rawLisk, type AppKitNetwork } from "@reown/appkit/networks";
 
 
 // 1. Get projectId
 const projectId = import.meta.env.VITE_APPKIT_PROJECT_ID;
 
-export const celoSepoliaTestnet:AppKitNetwork = {
+export const liskSepoliaTestnet:AppKitNetwork = {
   ...rawLisk,
-  id: 11142220,
+  id: 4202,
   chainNamespace: "eip155",
-  caipNetworkId: "eip155:11142220",
+  caipNetworkId: "eip155:4202",
 };
 
 // 2. Set the networks
 const networks:[AppKitNetwork, ...AppKitNetwork[]] = [
-  celoSepoliaTestnet,
+  liskSepoliaTestnet,
 ];
 
 // 3. Create a metadata object - optional
@@ -34,7 +34,7 @@ export const appkit = createAppKit({
   projectId,
   allowUnsupportedChain: false,
   allWallets: "SHOW",
-  defaultNetwork: celoSepoliaTestnet,
+  defaultNetwork: liskSepoliaTestnet,
   enableEIP6963: true,
   features: {
     analytics: true,
@@ -44,4 +44,4 @@ export const appkit = createAppKit({
   },
 });
 
-appkit.switchNetwork(celoSepoliaTestnet);
+appkit.switchNetwork(liskSepoliaTestnet);
